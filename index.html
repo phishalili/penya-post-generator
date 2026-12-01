@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Penya Post Generator</title>
 <link rel="icon" href="assets/penya-logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1020">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
   @font-face { font-family: "Michroma"; src: url("fonts/michroma.woff2") format("woff2"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Lexend Exa"; src: url("fonts/lexend-exa.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
@@ -35,7 +38,7 @@
   button.primary { background:linear-gradient(90deg,var(--blau),var(--grana)); font-weight:700; padding:14px; font-size:16px; }
   button.primary:hover { filter:brightness(1.1); }
   hr { border:0; border-top:1px solid var(--line); margin:0; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding:14px; } }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding:12px; gap:14px; } header { padding:10px 14px; } .stage { position:sticky; top:0; z-index:2; background:var(--bg); padding-bottom:6px; } canvas { max-width:min(100%, 52vh); } }
 </style>
 </head>
 <body>
@@ -79,10 +82,12 @@
     </label>
     <button type="button" id="resetPos">Rivendos pozicionet</button>
     <hr>
-    <label class="f">Logoja e sponsorit <small>opsionale, kutia shfaqet vetëm kur ngarkon logo</small>
+    <label class="f">Logoja e sponsorit <small>opsionale, PNG me sfond transparent duket më mirë</small>
       <span class="file"><input type="file" id="spFile" accept="image/*"><button type="button" id="spClear">Hiqe</button></span>
     </label>
     <button type="button" class="primary" id="dl">Shkarko PNG</button>
+    <button type="button" id="share" hidden>Ndaj / Ruaj në galeri</button>
+    <button type="button" id="install" hidden>📲 Instalo aplikacionin</button>
   </form>
 </main>
 
@@ -90,8 +95,7 @@
 // ===== Layout constants (1080 x 1080 canvas). Change here to move things. =====
 const SIZE = 1080;
 const LOGO = { w: 130, y: 40 };                      // Penya crest, always top center (height follows aspect)
-const SPONSOR_BOX = { w: 510, h: 74, bottom: 62 };   // white box, centered horizontally, 62px from bottom
-const SPONSOR_PAD = 10;
+const SPONSOR_BOX = { w: 510, h: 90, bottom: 55 };   // area the sponsor logo is fitted into (no background), centered, 55px from bottom
 const TITLE = { font: "Michroma", maxSize: 104, minSize: 40, maxWidth: 900, gap: 22 };
 const DESC  = { font: "Lexend Exa", weight: 300, size: 36, lineH: 48, maxWidth: 880, maxLines: 3 };
 const TEXT_BOTTOM_WITH_SPONSOR = 905;  // baseline of the last description line when sponsor box is shown
@@ -208,9 +212,8 @@ function drawText() {
 function drawSponsor() {
   if (!state.sponsor) return;
   const b = { w: SPONSOR_BOX.w, h: SPONSOR_BOX.h, x: (SIZE - SPONSOR_BOX.w) / 2, y: SIZE - SPONSOR_BOX.bottom - SPONSOR_BOX.h };
-  ctx.fillStyle = "#fff"; ctx.fillRect(b.x, b.y, b.w, b.h);
   const img = state.sponsor;
-  const s = Math.min((b.w - SPONSOR_PAD * 2) / img.width, (b.h - SPONSOR_PAD * 2) / img.height);
+  const s = Math.min(b.w / img.width, b.h / img.height);
   const w = img.width * s, h = img.height * s;
   ctx.drawImage(img, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
 }
@@ -298,6 +301,23 @@ $("dl").addEventListener("click", () => {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }, "image/png");
 });
+
+// ---- share (Android/iOS: save to gallery or send to Instagram, WhatsApp...) ----
+const canShareFiles = navigator.canShare && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] });
+if (canShareFiles) $("share").hidden = false;
+$("share").addEventListener("click", () => {
+  render();
+  c.toBlob(async blob => {
+    try { await navigator.share({ files: [new File([blob], OUTPUT_NAME, { type: "image/png" })] }); } catch (e) {}
+  }, "image/png");
+});
+
+// ---- install as app (PWA) ----
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
+$("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true; });
+window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---- init: wait for fonts + crest so the preview matches the export ----
 (async () => {
