@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION when files change.
-const VERSION = "penya-post-v3";
+const VERSION = "penya-post-v4";
 const FILES = ["./", "index.html", "manifest.webmanifest", "assets/penya-logo.png",
   "assets/icon-192.png", "assets/icon-512.png", "fonts/michroma.woff2", "fonts/lexend-exa.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });

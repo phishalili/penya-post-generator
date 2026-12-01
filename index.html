@@ -290,9 +290,20 @@ c.addEventListener("wheel", e => {
   $("zoom").value = state.zoom; render();
 }, { passive: false });
 
+// ---- Android app (APK): WebView can't download blobs, so save + share natively ----
+const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+async function nativeShare() {
+  const data = c.toDataURL("image/png").split(",")[1];
+  const name = "penya-post-" + Date.now() + ".png";
+  const res = await window.Capacitor.nativePromise("Filesystem", "writeFile", { path: name, data, directory: "CACHE" });
+  await window.Capacitor.nativePromise("Share", "share", { title: "Penya post", files: [res.uri], dialogTitle: "Ruaj ose ndaj postimin" });
+}
+if (isNativeApp) { $("dl").textContent = "Ruaj / Ndaj PNG"; }
+
 // ---- download ----
 $("dl").addEventListener("click", () => {
   render();
+  if (isNativeApp) { nativeShare().catch(e => alert("Gabim: " + (e.message || e))); return; }
   c.toBlob(blob => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -304,7 +315,7 @@ $("dl").addEventListener("click", () => {
 
 // ---- share (Android/iOS: save to gallery or send to Instagram, WhatsApp...) ----
 const canShareFiles = navigator.canShare && navigator.canShare({ files: [new File([""], "x.png", { type: "image/png" })] });
-if (canShareFiles) $("share").hidden = false;
+if (canShareFiles && !isNativeApp) $("share").hidden = false;
 $("share").addEventListener("click", () => {
   render();
   c.toBlob(async blob => {
@@ -317,7 +328,7 @@ let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
 $("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true; });
 window.addEventListener("appinstalled", () => { $("install").hidden = true; });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && !isNativeApp) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---- init: wait for fonts + crest so the preview matches the export ----
 (async () => {
