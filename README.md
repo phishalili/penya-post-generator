@@ -9,6 +9,8 @@ A simple web app for making Penya Kosova social media posts as 1080×1080 PNG im
 - Optionally upload a sponsor logo (drawn on its own at the bottom, transparent PNGs work best)
 - The Penya crest is always at the top center
 - Drag the title or description on the preview (or use the sliders) to reposition them
+- Resize the Penya crest (Logo tab) and the sponsor logo (Sponsori tab)
+- Mobile-first layout: preview stays on top, tabs below, big download bar at the bottom
 - Click **Shkarko PNG** to download
 
 ## Install on Android

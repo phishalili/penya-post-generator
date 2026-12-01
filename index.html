@@ -2,7 +2,7 @@
 <html lang="sq">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Penya Post Generator</title>
 <link rel="icon" href="assets/penya-logo.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,33 +12,65 @@
   @font-face { font-family: "Michroma"; src: url("fonts/michroma.woff2") format("woff2"); font-weight: 400; font-display: block; }
   @font-face { font-family: "Lexend Exa"; src: url("fonts/lexend-exa.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 
-  :root { --bg:#0d1020; --panel:#161a31; --line:#2a2f52; --text:#f1f2f8; --muted:#9aa0c3; --blau:#1a4bd6; --grana:#a50044; --gold:#edbb00; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); }
-  header img { width:34px; height:auto; }
-  header h1 { font:400 15px "Michroma", sans-serif; letter-spacing:.04em; margin:0; }
-  header .stripe { margin-left:auto; height:6px; width:90px; background:linear-gradient(90deg,var(--blau) 50%,var(--grana) 50%); border-radius:3px; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:24px; padding:20px; max-width:1240px; margin:0 auto; }
+  :root { --bg:#0d1020; --panel:#161a31; --field:#0f1226; --line:#2a2f52; --text:#f1f2f8; --muted:#9aa0c3; --blau:#1a4bd6; --grana:#a50044; --gold:#edbb00;
+          --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overflow-x: hidden; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:calc(12px + var(--st)) 20px 12px; border-bottom:1px solid var(--line); }
+  header img { width:32px; height:auto; }
+  header h1 { font:400 14px "Michroma", sans-serif; letter-spacing:.04em; margin:0; }
+  header .stripe { margin-left:auto; height:6px; width:80px; background:linear-gradient(90deg,var(--blau) 50%,var(--grana) 50%); border-radius:3px; }
+
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:24px; padding:20px; max-width:1240px; margin:0 auto; }
   .stage { display:flex; flex-direction:column; align-items:center; gap:8px; }
-  canvas { width:100%; max-width:720px; aspect-ratio:1/1; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.5); touch-action:none; cursor:grab; background:#000; }
+  canvas { display:block; width:100%; max-width:720px; aspect-ratio:1/1; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.5); touch-action:none; cursor:grab; background:#000; }
   canvas.dragging { cursor:grabbing; }
-  .hint { color:var(--muted); font-size:13px; }
-  form { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:16px; align-self:start; }
-  label.f { display:flex; flex-direction:column; gap:6px; font-weight:600; font-size:13px; }
-  label.f small { font-weight:400; color:var(--muted); }
-  input[type=text], textarea { background:#0f1226; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; }
-  textarea { resize:vertical; min-height:64px; }
-  input[type=range] { width:100%; accent-color:var(--gold); }
-  .file { display:flex; gap:8px; align-items:center; }
-  .file input { flex:1; min-width:0; color:var(--muted); font-size:13px; }
-  .row { display:flex; gap:10px; align-items:center; font-size:13px; }
-  button { font:inherit; border:0; border-radius:8px; padding:8px 12px; cursor:pointer; background:#262b4d; color:var(--text); }
-  button:hover { background:#30365f; }
-  button.primary { background:linear-gradient(90deg,var(--blau),var(--grana)); font-weight:700; padding:14px; font-size:16px; }
-  button.primary:hover { filter:brightness(1.1); }
-  hr { border:0; border-top:1px solid var(--line); margin:0; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding:12px; gap:14px; } header { padding:10px 14px; } .stage { position:sticky; top:0; z-index:2; background:var(--bg); padding-bottom:6px; } canvas { max-width:min(100%, 52vh); } }
+  .hint { color:var(--muted); font-size:13px; text-align:center; }
+
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; align-self:start; overflow:hidden; }
+  .tabs { display:grid; grid-template-columns:repeat(4,1fr); border-bottom:1px solid var(--line); }
+  .tabs button { border-radius:0; background:transparent; padding:14px 4px; font-weight:600; font-size:15px; color:var(--muted); border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--gold); }
+  .pane { display:none; flex-direction:column; gap:18px; padding:18px; }
+  .pane.on { display:flex; }
+  .f { display:flex; flex-direction:column; gap:8px; font-weight:600; font-size:14px; }
+  .f small { font-weight:400; color:var(--muted); font-size:13px; }
+  .f .lbl { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  input[type=text], textarea { width:100%; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:16px/1.35 inherit; font-family:inherit; }
+  textarea { resize:vertical; min-height:72px; }
+
+  /* big touch-friendly sliders */
+  input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:36px; background:transparent; margin:0; touch-action:pan-y; }
+  input[type=range]::-webkit-slider-runnable-track { height:8px; border-radius:4px; background:#2e3460; }
+  input[type=range]::-moz-range-track { height:8px; border-radius:4px; background:#2e3460; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-10px; border-radius:50%; background:var(--gold); border:3px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  input[type=range]::-moz-range-thumb { width:24px; height:24px; border-radius:50%; background:var(--gold); border:3px solid #fff; }
+  .sl { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:10px; font-size:13px; color:var(--muted); font-weight:500; }
+
+  button { font:inherit; border:0; border-radius:10px; padding:12px 14px; cursor:pointer; background:#262b4d; color:var(--text); min-height:46px; }
+  button:active { filter:brightness(1.2); }
+  .pick { display:grid; grid-template-columns:1fr auto; gap:8px; }
+  .pick label.btn { display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; border-radius:10px; background:#262b4d; border:1px dashed #4a5190; cursor:pointer; font-weight:600; padding:0 12px; text-align:center; }
+  .pick input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .pick .name { grid-column:1 / -1; font-size:12px; color:var(--muted); font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .check { display:flex; gap:12px; align-items:center; font-size:15px; min-height:40px; }
+  .check input { width:22px; height:22px; accent-color:var(--gold); }
+
+  .actions { display:flex; flex-direction:column; gap:10px; padding:0 18px 18px; }
+  button.primary { background:linear-gradient(90deg,var(--blau),var(--grana)); font-weight:700; font-size:17px; min-height:54px; }
+  .actions .row2 { display:flex; gap:10px; } .actions .row2 button { flex:1; }
+
+  @media (max-width: 860px) and (max-height: 700px) { .hint { display:none; } }
+  @media (max-width: 860px) {
+    header { padding:calc(8px + var(--st)) 14px 8px; } header img { width:26px; } header h1 { font-size:12px; }
+    main { display:block; padding:0; }
+    .stage { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 12px 8px; border-bottom:1px solid var(--line); }
+    canvas { width:min(100%, 42vh); border-radius:8px; }
+    .hint { font-size:11px; } header h1 { white-space:nowrap; font-size:11px; }
+    .panel { border-radius:0; border-left:0; border-right:0; border-top:0; padding-bottom:calc(150px + var(--sb)); }
+    .actions { position:fixed; left:0; right:0; bottom:0; z-index:10; padding:10px 12px calc(10px + var(--sb)); background:rgba(13,16,32,.96); border-top:1px solid var(--line); backdrop-filter:blur(8px); }
+  }
 </style>
 </head>
 <body>
@@ -51,43 +83,81 @@
 <main>
   <div class="stage">
     <canvas id="c" width="1080" height="1080"></canvas>
-    <div class="hint">Tërhiq titullin, përshkrimin ose foton për t’i zhvendosur · 1080×1080 PNG</div>
+    <div class="hint">Tërhiq tekstin ose foton për t’i zhvendosur</div>
   </div>
 
-  <form id="f" onsubmit="return false">
-    <label class="f">Fotoja e sfondit
-      <span class="file"><input type="file" id="bgFile" accept="image/*"><button type="button" id="bgClear">Hiqe</button></span>
-    </label>
-    <label class="f">Zmadhimi i fotos
-      <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
-    </label>
-    <label class="f">Errësimi poshtë <small>për lexueshmëri të tekstit</small>
-      <input type="range" id="shade" min="0" max="1" step="0.01" value="0.7">
-    </label>
-    <hr>
-    <label class="f">Titulli
-      <input type="text" id="title" value="TITULLI">
-    </label>
-    <div class="row"><input type="checkbox" id="upper" checked><label for="upper">Titulli me shkronja të mëdha</label></div>
-    <label class="f">Përshkrimi <small>Enter për rresht të ri (max 3 rreshta)</small>
-      <textarea id="desc">përshkrimi</textarea>
-    </label>
-    <label class="f">Pozicioni i titullit <small>lart/poshtë · majtas/djathtas (ose tërhiqe në foto)</small>
-      <input type="range" id="tY" min="-820" max="200" step="1" value="0">
-      <input type="range" id="tX" min="-400" max="400" step="1" value="0">
-    </label>
-    <label class="f">Pozicioni i përshkrimit
-      <input type="range" id="dY" min="-820" max="120" step="1" value="0">
-      <input type="range" id="dX" min="-400" max="400" step="1" value="0">
-    </label>
-    <button type="button" id="resetPos">Rivendos pozicionet</button>
-    <hr>
-    <label class="f">Logoja e sponsorit <small>opsionale, PNG me sfond transparent duket më mirë</small>
-      <span class="file"><input type="file" id="spFile" accept="image/*"><button type="button" id="spClear">Hiqe</button></span>
-    </label>
-    <button type="button" class="primary" id="dl">Shkarko PNG</button>
-    <button type="button" id="share" hidden>Ndaj / Ruaj në galeri</button>
-    <button type="button" id="install" hidden>📲 Instalo aplikacionin</button>
+  <form class="panel" id="f" onsubmit="return false">
+    <div class="tabs" role="tablist">
+      <button type="button" data-tab="foto" class="on">Foto</button>
+      <button type="button" data-tab="tekst">Teksti</button>
+      <button type="button" data-tab="logo">Logo</button>
+      <button type="button" data-tab="sponsor">Sponsori</button>
+    </div>
+
+    <div class="pane on" data-pane="foto">
+      <div class="f">Fotoja e sfondit
+        <div class="pick">
+          <label class="btn" for="bgFile">🖼️ Zgjidh foton</label>
+          <button type="button" id="bgClear">Hiqe</button>
+          <input type="file" id="bgFile" accept="image/*">
+          <span class="name" id="bgName">Asnjë foto e zgjedhur</span>
+        </div>
+      </div>
+      <label class="f"><span class="lbl">Zmadhimi i fotos <small>tërhiq foton për ta lëvizur</small></span>
+        <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
+      </label>
+      <label class="f"><span class="lbl">Errësimi poshtë <small>lexueshmëria e tekstit</small></span>
+        <input type="range" id="shade" min="0" max="1" step="0.01" value="0.7">
+      </label>
+    </div>
+
+    <div class="pane" data-pane="tekst">
+      <label class="f">Titulli
+        <input type="text" id="title" value="TITULLI" autocomplete="off">
+      </label>
+      <label class="check"><input type="checkbox" id="upper" checked> Shkronja të mëdha</label>
+      <label class="f"><span class="lbl">Përshkrimi <small>max 3 rreshta</small></span>
+        <textarea id="desc" rows="2">përshkrimi</textarea>
+      </label>
+      <div class="f">Pozicioni i titullit
+        <div class="sl">↕<input type="range" id="tY" min="-820" max="200" step="1" value="0"></div>
+        <div class="sl">↔<input type="range" id="tX" min="-400" max="400" step="1" value="0"></div>
+      </div>
+      <div class="f">Pozicioni i përshkrimit
+        <div class="sl">↕<input type="range" id="dY" min="-820" max="120" step="1" value="0"></div>
+        <div class="sl">↔<input type="range" id="dX" min="-400" max="400" step="1" value="0"></div>
+      </div>
+      <button type="button" id="resetPos">Rivendos pozicionet</button>
+    </div>
+
+    <div class="pane" data-pane="logo">
+      <label class="f"><span class="lbl">Madhësia e logos së Penyës <small>gjithmonë lart në qendër</small></span>
+        <input type="range" id="logoSize" min="60" max="320" step="1" value="130">
+      </label>
+      <button type="button" id="logoReset">Madhësia standarde</button>
+    </div>
+
+    <div class="pane" data-pane="sponsor">
+      <div class="f">Logoja e sponsorit <small>opsionale · PNG me sfond transparent duket më mirë</small>
+        <div class="pick">
+          <label class="btn" for="spFile">➕ Zgjidh logon</label>
+          <button type="button" id="spClear">Hiqe</button>
+          <input type="file" id="spFile" accept="image/*">
+          <span class="name" id="spName">Pa sponsor</span>
+        </div>
+      </div>
+      <label class="f"><span class="lbl">Madhësia e logos së sponsorit</span>
+        <input type="range" id="spSize" min="0.4" max="2" step="0.01" value="1">
+      </label>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="dl">Shkarko PNG</button>
+      <div class="row2">
+        <button type="button" id="share" hidden>Ndaj / Ruaj</button>
+        <button type="button" id="install" hidden>📲 Instalo</button>
+      </div>
+    </div>
   </form>
 </main>
 
@@ -170,7 +240,7 @@ function drawText() {
   ctx.textBaseline = "alphabetic";
   ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 18;
 
-  let bottom = state.sponsor ? TEXT_BOTTOM_WITH_SPONSOR : TEXT_BOTTOM_NO_SPONSOR;
+  let bottom = state.sponsor ? Math.min(TEXT_BOTTOM_WITH_SPONSOR, SIZE - SPONSOR_BOX.bottom - SPONSOR_BOX.h * +$("spSize").value - 30) : TEXT_BOTTOM_NO_SPONSOR;
 
   // description (bottom-up)
   ctx.font = `${DESC.weight} ${DESC.size}px "${DESC.font}"`;
@@ -211,7 +281,8 @@ function drawText() {
 
 function drawSponsor() {
   if (!state.sponsor) return;
-  const b = { w: SPONSOR_BOX.w, h: SPONSOR_BOX.h, x: (SIZE - SPONSOR_BOX.w) / 2, y: SIZE - SPONSOR_BOX.bottom - SPONSOR_BOX.h };
+  const k = +$("spSize").value, bw = Math.min(SIZE - 80, SPONSOR_BOX.w * k), bh = SPONSOR_BOX.h * k;
+  const b = { w: bw, h: bh, x: (SIZE - bw) / 2, y: SIZE - SPONSOR_BOX.bottom - bh };
   const img = state.sponsor;
   const s = Math.min(b.w / img.width, b.h / img.height);
   const w = img.width * s, h = img.height * s;
@@ -220,9 +291,9 @@ function drawSponsor() {
 
 function drawLogo() {
   if (!state.logo) return;
-  const h = LOGO.w * state.logo.height / state.logo.width;
+  const lw = +$("logoSize").value, h = lw * state.logo.height / state.logo.width;
   ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = 14;
-  ctx.drawImage(state.logo, (SIZE - LOGO.w) / 2, LOGO.y, LOGO.w, h);
+  ctx.drawImage(state.logo, (SIZE - lw) / 2, LOGO.y, lw, h);
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
 }
 
@@ -243,7 +314,7 @@ function syncSliders() {
 [["tX", "tPos", "x"], ["tY", "tPos", "y"], ["dX", "dPos", "x"], ["dY", "dPos", "y"]].forEach(([id, o, k]) =>
   $(id).addEventListener("input", e => { state[o][k] = +e.target.value; render(); }));
 $("resetPos").addEventListener("click", () => { state.tPos = { x: 0, y: 0 }; state.dPos = { x: 0, y: 0 }; syncSliders(); render(); });
-["title", "desc", "upper", "shade"].forEach(id => $(id).addEventListener("input", render));
+["title", "desc", "upper", "shade", "logoSize", "spSize"].forEach(id => $(id).addEventListener("input", render));
 $("zoom").addEventListener("input", e => { state.zoom = +e.target.value; render(); });
 $("bgFile").addEventListener("change", async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -255,6 +326,16 @@ $("spFile").addEventListener("change", async e => {
   state.sponsor = await fileToImg(f); render();
 });
 $("spClear").addEventListener("click", () => { state.sponsor = null; $("spFile").value = ""; render(); });
+
+$("bgFile").addEventListener("change", e => { $("bgName").textContent = e.target.files[0] ? e.target.files[0].name : "Asnjë foto e zgjedhur"; });
+$("spFile").addEventListener("change", e => { $("spName").textContent = e.target.files[0] ? e.target.files[0].name : "Pa sponsor"; });
+$("bgClear").addEventListener("click", () => { $("bgName").textContent = "Asnjë foto e zgjedhur"; });
+$("spClear").addEventListener("click", () => { $("spName").textContent = "Pa sponsor"; });
+$("logoReset").addEventListener("click", () => { $("logoSize").value = LOGO.w; render(); });
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.pane === b.dataset.tab));
+}));
 
 // ---- drag to reposition photo ----
 let drag = null;
