@@ -48,7 +48,7 @@
 <main>
   <div class="stage">
     <canvas id="c" width="1080" height="1080"></canvas>
-    <div class="hint">Tërhiqe foton me maus/gisht për ta zhvendosur · 1080×1080 PNG</div>
+    <div class="hint">Tërhiq titullin, përshkrimin ose foton për t’i zhvendosur · 1080×1080 PNG</div>
   </div>
 
   <form id="f" onsubmit="return false">
@@ -69,6 +69,15 @@
     <label class="f">Përshkrimi <small>Enter për rresht të ri (max 3 rreshta)</small>
       <textarea id="desc">përshkrimi</textarea>
     </label>
+    <label class="f">Pozicioni i titullit <small>lart/poshtë · majtas/djathtas (ose tërhiqe në foto)</small>
+      <input type="range" id="tY" min="-820" max="200" step="1" value="0">
+      <input type="range" id="tX" min="-400" max="400" step="1" value="0">
+    </label>
+    <label class="f">Pozicioni i përshkrimit
+      <input type="range" id="dY" min="-820" max="120" step="1" value="0">
+      <input type="range" id="dX" min="-400" max="400" step="1" value="0">
+    </label>
+    <button type="button" id="resetPos">Rivendos pozicionet</button>
     <hr>
     <label class="f">Logoja e sponsorit <small>opsionale, kutia shfaqet vetëm kur ngarkon logo</small>
       <span class="file"><input type="file" id="spFile" accept="image/*"><button type="button" id="spClear">Hiqe</button></span>
@@ -80,11 +89,11 @@
 <script>
 // ===== Layout constants (1080 x 1080 canvas). Change here to move things. =====
 const SIZE = 1080;
-const LOGO = { x: 905, y: 790, w: 135 };            // Penya crest, bottom right (height follows aspect)
+const LOGO = { w: 130, y: 40 };                      // Penya crest, always top center (height follows aspect)
 const SPONSOR_BOX = { w: 510, h: 74, bottom: 62 };   // white box, centered horizontally, 62px from bottom
 const SPONSOR_PAD = 10;
-const TITLE = { font: "Michroma", maxSize: 104, minSize: 40, maxWidth: 720, gap: 22 };
-const DESC  = { font: "Lexend Exa", weight: 300, size: 36, lineH: 48, maxWidth: 700, maxLines: 3 };
+const TITLE = { font: "Michroma", maxSize: 104, minSize: 40, maxWidth: 900, gap: 22 };
+const DESC  = { font: "Lexend Exa", weight: 300, size: 36, lineH: 48, maxWidth: 880, maxLines: 3 };
 const TEXT_BOTTOM_WITH_SPONSOR = 905;  // baseline of the last description line when sponsor box is shown
 const TEXT_BOTTOM_NO_SPONSOR   = 985;
 const OUTPUT_NAME = "penya-post.png";
@@ -94,7 +103,9 @@ const c = document.getElementById("c");
 const ctx = c.getContext("2d");
 const $ = id => document.getElementById(id);
 
-const state = { bg: null, sponsor: null, logo: null, zoom: 1, ox: 0, oy: 0 };
+const state = { bg: null, sponsor: null, logo: null, zoom: 1, ox: 0, oy: 0,
+  tPos: { x: 0, y: 0 }, dPos: { x: 0, y: 0 },   // offsets for title / description (drag or sliders)
+  boxes: {} };
 
 function loadImg(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -111,7 +122,7 @@ function drawBackground() {
     ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE, SIZE);
     ctx.fillStyle = "rgba(255,255,255,.35)";
     ctx.font = `400 28px "${DESC.font}"`; ctx.textAlign = "center";
-    ctx.fillText("ngarko një foto", SIZE / 2, 300);
+    ctx.fillText("ngarko një foto", SIZE / 2, 420);
     return;
   }
   const img = state.bg;
@@ -161,10 +172,16 @@ function drawText() {
   ctx.font = `${DESC.weight} ${DESC.size}px "${DESC.font}"`;
   const desc = $("desc").value.trim();
   let lines = desc ? wrap(desc, DESC.maxWidth).slice(0, DESC.maxLines) : [];
-  lines.forEach((ln, i) => ctx.fillText(ln, SIZE / 2, bottom - (lines.length - 1 - i) * DESC.lineH));
+  const dX = SIZE / 2 + state.dPos.x, dY = bottom + state.dPos.y;
+  let dW = 0;
+  lines.forEach((ln, i) => { ctx.fillText(ln, dX, dY - (lines.length - 1 - i) * DESC.lineH); dW = Math.max(dW, ctx.measureText(ln).width); });
+  state.boxes.desc = lines.length ? { x0: dX - dW / 2, x1: dX + dW / 2, y0: dY - (lines.length - 1) * DESC.lineH - DESC.size, y1: dY + DESC.size * 0.3 } : null;
   let titleBaseline = lines.length ? bottom - (lines.length - 1) * DESC.lineH - DESC.size - TITLE.gap : bottom;
 
   // title: auto-shrink to fit width
+  titleBaseline += state.tPos.y;
+  const tX = SIZE / 2 + state.tPos.x;
+  state.boxes.title = null;
   let t = $("title").value.trim();
   if ($("upper").checked) t = t.toLocaleUpperCase("sq");
   if (t) {
@@ -176,9 +193,13 @@ function drawText() {
     if (ctx.measureText(t).width > TITLE.maxWidth) {
       // still too long at min size: wrap into two lines
       const tl = wrap(t, TITLE.maxWidth).slice(0, 2);
-      tl.forEach((ln, i) => ctx.fillText(ln, SIZE / 2, titleBaseline - (tl.length - 1 - i) * size * 1.15));
+      tl.forEach((ln, i) => ctx.fillText(ln, tX, titleBaseline - (tl.length - 1 - i) * size * 1.15));
+      const tw = Math.max(...tl.map(l => ctx.measureText(l).width));
+      state.boxes.title = { x0: tX - tw / 2, x1: tX + tw / 2, y0: titleBaseline - (tl.length - 1) * size * 1.15 - size, y1: titleBaseline + size * 0.2 };
     } else {
-      ctx.fillText(t, SIZE / 2, titleBaseline);
+      ctx.fillText(t, tX, titleBaseline);
+      const tw = ctx.measureText(t).width;
+      state.boxes.title = { x0: tX - tw / 2, x1: tX + tw / 2, y0: titleBaseline - size, y1: titleBaseline + size * 0.2 };
     }
   }
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
@@ -198,7 +219,7 @@ function drawLogo() {
   if (!state.logo) return;
   const h = LOGO.w * state.logo.height / state.logo.width;
   ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = 14;
-  ctx.drawImage(state.logo, LOGO.x, LOGO.y, LOGO.w, h);
+  ctx.drawImage(state.logo, (SIZE - LOGO.w) / 2, LOGO.y, LOGO.w, h);
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
 }
 
@@ -212,6 +233,13 @@ function render() {
 }
 
 // ---- inputs ----
+function syncSliders() {
+  $("tY").value = state.tPos.y; $("tX").value = state.tPos.x;
+  $("dY").value = state.dPos.y; $("dX").value = state.dPos.x;
+}
+[["tX", "tPos", "x"], ["tY", "tPos", "y"], ["dX", "dPos", "x"], ["dY", "dPos", "y"]].forEach(([id, o, k]) =>
+  $(id).addEventListener("input", e => { state[o][k] = +e.target.value; render(); }));
+$("resetPos").addEventListener("click", () => { state.tPos = { x: 0, y: 0 }; state.dPos = { x: 0, y: 0 }; syncSliders(); render(); });
 ["title", "desc", "upper", "shade"].forEach(id => $(id).addEventListener("input", render));
 $("zoom").addEventListener("input", e => { state.zoom = +e.target.value; render(); });
 $("bgFile").addEventListener("change", async e => {
@@ -227,16 +255,27 @@ $("spClear").addEventListener("click", () => { state.sponsor = null; $("spFile")
 
 // ---- drag to reposition photo ----
 let drag = null;
+function canvasPoint(e) {
+  const r = c.getBoundingClientRect(), k = SIZE / r.width;
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+}
+const hit = (b, p) => b && p.x >= b.x0 - 20 && p.x <= b.x1 + 20 && p.y >= b.y0 - 15 && p.y <= b.y1 + 15;
 c.addEventListener("pointerdown", e => {
-  if (!state.bg) return;
-  drag = { x: e.clientX, y: e.clientY, ox: state.ox, oy: state.oy };
+  const p = canvasPoint(e);
+  let target = hit(state.boxes.title, p) ? state.tPos : hit(state.boxes.desc, p) ? state.dPos : null;
+  if (target) { drag = { x: e.clientX, y: e.clientY, obj: target, sx: target.x, sy: target.y }; }
+  else if (state.bg) { drag = { x: e.clientX, y: e.clientY, ox: state.ox, oy: state.oy }; }
+  else return;
   c.setPointerCapture(e.pointerId); c.classList.add("dragging");
 });
 c.addEventListener("pointermove", e => {
   if (!drag) return;
   const k = SIZE / c.getBoundingClientRect().width;
-  state.ox = drag.ox + (e.clientX - drag.x) * k;
-  state.oy = drag.oy + (e.clientY - drag.y) * k;
+  const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+  if (drag.obj) {
+    drag.obj.x = Math.round(drag.sx + dx); drag.obj.y = Math.round(drag.sy + dy);
+    syncSliders();
+  } else { state.ox = drag.ox + dx; state.oy = drag.oy + dy; }
   render();
 });
 const endDrag = () => { drag = null; c.classList.remove("dragging"); };
