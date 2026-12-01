@@ -54,6 +54,11 @@
   .pick label.btn { display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; border-radius:10px; background:#262b4d; border:1px dashed #4a5190; cursor:pointer; font-weight:600; padding:0 12px; text-align:center; }
   .pick input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
   .pick .name { grid-column:1 / -1; font-size:12px; color:var(--muted); font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .colors { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .colors button { width:38px; height:38px; min-height:0; padding:0; border-radius:50%; border:3px solid #3a4070; }
+  .colors button.on { border-color:#fff; box-shadow:0 0 0 3px var(--gold); }
+  .colors input[type=color] { width:38px; height:38px; padding:0; border:3px dashed #c9cde8; border-radius:50%; background:none; cursor:pointer; overflow:hidden; }
+  .colors input[type=color]::-webkit-color-swatch-wrapper { padding:0; } .colors input[type=color]::-webkit-color-swatch { border:0; border-radius:50%; }
   .check { display:flex; gap:12px; align-items:center; font-size:15px; min-height:40px; }
   .check input { width:22px; height:22px; accent-color:var(--gold); }
 
@@ -116,6 +121,12 @@
         <input type="text" id="title" value="TITULLI" autocomplete="off">
       </label>
       <label class="check"><input type="checkbox" id="upper" checked> Shkronja të mëdha</label>
+      <div class="f">Ngjyra e titullit
+        <div class="colors" data-for="tColor"></div>
+      </div>
+      <div class="f">Ngjyra e përshkrimit
+        <div class="colors" data-for="dColor"></div>
+      </div>
       <label class="f"><span class="lbl">Përshkrimi <small>max 3 rreshta</small></span>
         <textarea id="desc" rows="2">përshkrimi</textarea>
       </label>
@@ -170,6 +181,8 @@ const TITLE = { font: "Michroma", maxSize: 104, minSize: 40, maxWidth: 900, gap:
 const DESC  = { font: "Lexend Exa", weight: 300, size: 36, lineH: 48, maxWidth: 880, maxLines: 3 };
 const TEXT_BOTTOM_WITH_SPONSOR = 905;  // baseline of the last description line when sponsor box is shown
 const TEXT_BOTTOM_NO_SPONSOR   = 985;
+const DEFAULT_TEXT_COLOR = "#FFD400";   // yellow
+const SWATCHES = ["#FFD400", "#FFFFFF", "#EDBB00", "#004D98", "#A50044", "#000000"];
 const OUTPUT_NAME = "penya-post.png";
 // ============================================================================
 
@@ -235,7 +248,6 @@ function wrap(text, maxWidth) {
 }
 
 function drawText() {
-  ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 18;
@@ -243,6 +255,7 @@ function drawText() {
   let bottom = state.sponsor ? Math.min(TEXT_BOTTOM_WITH_SPONSOR, SIZE - SPONSOR_BOX.bottom - SPONSOR_BOX.h * +$("spSize").value - 30) : TEXT_BOTTOM_NO_SPONSOR;
 
   // description (bottom-up)
+  ctx.fillStyle = color.dColor;
   ctx.font = `${DESC.weight} ${DESC.size}px "${DESC.font}"`;
   const desc = $("desc").value.trim();
   let lines = desc ? wrap(desc, DESC.maxWidth).slice(0, DESC.maxLines) : [];
@@ -253,6 +266,7 @@ function drawText() {
   let titleBaseline = lines.length ? bottom - (lines.length - 1) * DESC.lineH - DESC.size - TITLE.gap : bottom;
 
   // title: auto-shrink to fit width
+  ctx.fillStyle = color.tColor;
   titleBaseline += state.tPos.y;
   const tX = SIZE / 2 + state.tPos.x;
   state.boxes.title = null;
@@ -336,6 +350,21 @@ document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.pane === b.dataset.tab));
 }));
+
+// ---- text colors: swatches + custom picker ----
+const color = { tColor: DEFAULT_TEXT_COLOR, dColor: DEFAULT_TEXT_COLOR };
+document.querySelectorAll(".colors").forEach(box => {
+  const key = box.dataset.for;
+  const mark = () => box.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.c.toLowerCase() === color[key].toLowerCase()));
+  SWATCHES.forEach(cv => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.c = cv; b.style.background = cv; b.title = cv;
+    b.addEventListener("click", () => { color[key] = cv; pick.value = cv.toLowerCase(); mark(); render(); });
+    box.appendChild(b);
+  });
+  const pick = document.createElement("input"); pick.type = "color"; pick.value = DEFAULT_TEXT_COLOR.toLowerCase(); pick.title = "Ngjyrë tjetër";
+  pick.addEventListener("input", () => { color[key] = pick.value; mark(); render(); });
+  box.appendChild(pick); mark();
+});
 
 // ---- drag to reposition photo ----
 let drag = null;
