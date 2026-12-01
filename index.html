@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penya Post Generator</title>
+<link rel="icon" href="assets/penya-logo.png">
+<style>
+  @font-face { font-family: "Michroma"; src: url("fonts/michroma.woff2") format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "Lexend Exa"; src: url("fonts/lexend-exa.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
+  :root { --bg:#0d1020; --panel:#161a31; --line:#2a2f52; --text:#f1f2f8; --muted:#9aa0c3; --blau:#1a4bd6; --grana:#a50044; --gold:#edbb00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header img { width:34px; height:auto; }
+  header h1 { font:400 15px "Michroma", sans-serif; letter-spacing:.04em; margin:0; }
+  header .stripe { margin-left:auto; height:6px; width:90px; background:linear-gradient(90deg,var(--blau) 50%,var(--grana) 50%); border-radius:3px; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:24px; padding:20px; max-width:1240px; margin:0 auto; }
+  .stage { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  canvas { width:100%; max-width:720px; aspect-ratio:1/1; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.5); touch-action:none; cursor:grab; background:#000; }
+  canvas.dragging { cursor:grabbing; }
+  .hint { color:var(--muted); font-size:13px; }
+  form { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:16px; align-self:start; }
+  label.f { display:flex; flex-direction:column; gap:6px; font-weight:600; font-size:13px; }
+  label.f small { font-weight:400; color:var(--muted); }
+  input[type=text], textarea { background:#0f1226; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; }
+  textarea { resize:vertical; min-height:64px; }
+  input[type=range] { width:100%; accent-color:var(--gold); }
+  .file { display:flex; gap:8px; align-items:center; }
+  .file input { flex:1; min-width:0; color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:10px; align-items:center; font-size:13px; }
+  button { font:inherit; border:0; border-radius:8px; padding:8px 12px; cursor:pointer; background:#262b4d; color:var(--text); }
+  button:hover { background:#30365f; }
+  button.primary { background:linear-gradient(90deg,var(--blau),var(--grana)); font-weight:700; padding:14px; font-size:16px; }
+  button.primary:hover { filter:brightness(1.1); }
+  hr { border:0; border-top:1px solid var(--line); margin:0; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding:14px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="assets/penya-logo.png" alt="">
+  <h1>PENYA POST GENERATOR</h1>
+  <span class="stripe"></span>
+</header>
+
+<main>
+  <div class="stage">
+    <canvas id="c" width="1080" height="1080"></canvas>
+    <div class="hint">Tërhiqe foton me maus/gisht për ta zhvendosur · 1080×1080 PNG</div>
+  </div>
+
+  <form id="f" onsubmit="return false">
+    <label class="f">Fotoja e sfondit
+      <span class="file"><input type="file" id="bgFile" accept="image/*"><button type="button" id="bgClear">Hiqe</button></span>
+    </label>
+    <label class="f">Zmadhimi i fotos
+      <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
+    </label>
+    <label class="f">Errësimi poshtë <small>për lexueshmëri të tekstit</small>
+      <input type="range" id="shade" min="0" max="1" step="0.01" value="0.7">
+    </label>
+    <hr>
+    <label class="f">Titulli
+      <input type="text" id="title" value="TITULLI">
+    </label>
+    <div class="row"><input type="checkbox" id="upper" checked><label for="upper">Titulli me shkronja të mëdha</label></div>
+    <label class="f">Përshkrimi <small>Enter për rresht të ri (max 3 rreshta)</small>
+      <textarea id="desc">përshkrimi</textarea>
+    </label>
+    <hr>
+    <label class="f">Logoja e sponsorit <small>opsionale, kutia shfaqet vetëm kur ngarkon logo</small>
+      <span class="file"><input type="file" id="spFile" accept="image/*"><button type="button" id="spClear">Hiqe</button></span>
+    </label>
+    <button type="button" class="primary" id="dl">Shkarko PNG</button>
+  </form>
+</main>
+
+<script>
+// ===== Layout constants (1080 x 1080 canvas). Change here to move things. =====
+const SIZE = 1080;
+const LOGO = { x: 905, y: 790, w: 135 };            // Penya crest, bottom right (height follows aspect)
+const SPONSOR_BOX = { w: 510, h: 74, bottom: 62 };   // white box, centered horizontally, 62px from bottom
+const SPONSOR_PAD = 10;
+const TITLE = { font: "Michroma", maxSize: 104, minSize: 40, maxWidth: 720, gap: 22 };
+const DESC  = { font: "Lexend Exa", weight: 300, size: 36, lineH: 48, maxWidth: 700, maxLines: 3 };
+const TEXT_BOTTOM_WITH_SPONSOR = 905;  // baseline of the last description line when sponsor box is shown
+const TEXT_BOTTOM_NO_SPONSOR   = 985;
+const OUTPUT_NAME = "penya-post.png";
+// ============================================================================
+
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+const $ = id => document.getElementById(id);
+
+const state = { bg: null, sponsor: null, logo: null, zoom: 1, ox: 0, oy: 0 };
+
+function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function fileToImg(file) {
+  const url = URL.createObjectURL(file);
+  return loadImg(url);
+}
+
+function drawBackground() {
+  if (!state.bg) {
+    const g = ctx.createLinearGradient(0, 0, SIZE, SIZE);
+    g.addColorStop(0, "#0b2a8a"); g.addColorStop(1, "#7a0034");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.font = `400 28px "${DESC.font}"`; ctx.textAlign = "center";
+    ctx.fillText("ngarko një foto", SIZE / 2, 300);
+    return;
+  }
+  const img = state.bg;
+  const s = Math.max(SIZE / img.width, SIZE / img.height) * state.zoom;
+  const w = img.width * s, h = img.height * s;
+  // clamp offset so the photo always covers the canvas
+  const mx = (w - SIZE) / 2, my = (h - SIZE) / 2;
+  state.ox = Math.max(-mx, Math.min(mx, state.ox));
+  state.oy = Math.max(-my, Math.min(my, state.oy));
+  ctx.drawImage(img, (SIZE - w) / 2 + state.ox, (SIZE - h) / 2 + state.oy, w, h);
+}
+
+function drawShade() {
+  const a = +$("shade").value;
+  if (a <= 0) return;
+  const g = ctx.createLinearGradient(0, SIZE * 0.45, 0, SIZE);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(0.55, `rgba(0,0,0,${a * 0.6})`);
+  g.addColorStop(1, `rgba(0,0,0,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, SIZE * 0.45, SIZE, SIZE * 0.55);
+}
+
+function wrap(text, maxWidth) {
+  const out = [];
+  for (const para of text.split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(""); continue; }
+    let line = words[0];
+    for (const w of words.slice(1)) {
+      const t = line + " " + w;
+      if (ctx.measureText(t).width <= maxWidth) line = t; else { out.push(line); line = w; }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function drawText() {
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 18;
+
+  let bottom = state.sponsor ? TEXT_BOTTOM_WITH_SPONSOR : TEXT_BOTTOM_NO_SPONSOR;
+
+  // description (bottom-up)
+  ctx.font = `${DESC.weight} ${DESC.size}px "${DESC.font}"`;
+  const desc = $("desc").value.trim();
+  let lines = desc ? wrap(desc, DESC.maxWidth).slice(0, DESC.maxLines) : [];
+  lines.forEach((ln, i) => ctx.fillText(ln, SIZE / 2, bottom - (lines.length - 1 - i) * DESC.lineH));
+  let titleBaseline = lines.length ? bottom - (lines.length - 1) * DESC.lineH - DESC.size - TITLE.gap : bottom;
+
+  // title: auto-shrink to fit width
+  let t = $("title").value.trim();
+  if ($("upper").checked) t = t.toLocaleUpperCase("sq");
+  if (t) {
+    let size = TITLE.maxSize;
+    ctx.font = `400 ${size}px "${TITLE.font}"`;
+    const w = ctx.measureText(t).width;
+    if (w > TITLE.maxWidth) size = Math.max(TITLE.minSize, Math.floor(size * TITLE.maxWidth / w));
+    ctx.font = `400 ${size}px "${TITLE.font}"`;
+    if (ctx.measureText(t).width > TITLE.maxWidth) {
+      // still too long at min size: wrap into two lines
+      const tl = wrap(t, TITLE.maxWidth).slice(0, 2);
+      tl.forEach((ln, i) => ctx.fillText(ln, SIZE / 2, titleBaseline - (tl.length - 1 - i) * size * 1.15));
+    } else {
+      ctx.fillText(t, SIZE / 2, titleBaseline);
+    }
+  }
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+}
+
+function drawSponsor() {
+  if (!state.sponsor) return;
+  const b = { w: SPONSOR_BOX.w, h: SPONSOR_BOX.h, x: (SIZE - SPONSOR_BOX.w) / 2, y: SIZE - SPONSOR_BOX.bottom - SPONSOR_BOX.h };
+  ctx.fillStyle = "#fff"; ctx.fillRect(b.x, b.y, b.w, b.h);
+  const img = state.sponsor;
+  const s = Math.min((b.w - SPONSOR_PAD * 2) / img.width, (b.h - SPONSOR_PAD * 2) / img.height);
+  const w = img.width * s, h = img.height * s;
+  ctx.drawImage(img, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
+}
+
+function drawLogo() {
+  if (!state.logo) return;
+  const h = LOGO.w * state.logo.height / state.logo.width;
+  ctx.shadowColor = "rgba(0,0,0,.4)"; ctx.shadowBlur = 14;
+  ctx.drawImage(state.logo, LOGO.x, LOGO.y, LOGO.w, h);
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+}
+
+function render() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  drawBackground();
+  drawShade();
+  drawText();
+  drawSponsor();
+  drawLogo();
+}
+
+// ---- inputs ----
+["title", "desc", "upper", "shade"].forEach(id => $(id).addEventListener("input", render));
+$("zoom").addEventListener("input", e => { state.zoom = +e.target.value; render(); });
+$("bgFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  state.bg = await fileToImg(f); state.zoom = 1; state.ox = state.oy = 0; $("zoom").value = 1; render();
+});
+$("bgClear").addEventListener("click", () => { state.bg = null; $("bgFile").value = ""; render(); });
+$("spFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  state.sponsor = await fileToImg(f); render();
+});
+$("spClear").addEventListener("click", () => { state.sponsor = null; $("spFile").value = ""; render(); });
+
+// ---- drag to reposition photo ----
+let drag = null;
+c.addEventListener("pointerdown", e => {
+  if (!state.bg) return;
+  drag = { x: e.clientX, y: e.clientY, ox: state.ox, oy: state.oy };
+  c.setPointerCapture(e.pointerId); c.classList.add("dragging");
+});
+c.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const k = SIZE / c.getBoundingClientRect().width;
+  state.ox = drag.ox + (e.clientX - drag.x) * k;
+  state.oy = drag.oy + (e.clientY - drag.y) * k;
+  render();
+});
+const endDrag = () => { drag = null; c.classList.remove("dragging"); };
+c.addEventListener("pointerup", endDrag); c.addEventListener("pointercancel", endDrag);
+c.addEventListener("wheel", e => {
+  if (!state.bg) return;
+  e.preventDefault();
+  state.zoom = Math.max(1, Math.min(3, state.zoom * (e.deltaY < 0 ? 1.05 : 0.95)));
+  $("zoom").value = state.zoom; render();
+}, { passive: false });
+
+// ---- download ----
+$("dl").addEventListener("click", () => {
+  render();
+  c.toBlob(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = OUTPUT_NAME;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, "image/png");
+});
+
+// ---- init: wait for fonts + crest so the preview matches the export ----
+(async () => {
+  await Promise.all([
+    document.fonts.load(`400 40px "${TITLE.font}"`, "ABCËÇ"),
+    document.fonts.load(`${DESC.weight} 40px "${DESC.font}"`, "abcëç"),
+  ]);
+  state.logo = await loadImg("assets/penya-logo.png");
+  render();
+})();
+</script>
+</body>
+</html>
